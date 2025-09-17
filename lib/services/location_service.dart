@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:background_location/background_location.dart';
 import 'package:flutter/foundation.dart';
 import 'package:open_settings_plus/open_settings_plus.dart';
@@ -10,12 +12,29 @@ class LocationService {
   factory LocationService() => _instance;
   LocationService._internal();
 
-  static final settings = OpenSettingsPlusIOS();
+  static final androidSettings = OpenSettingsPlusAndroid();
+  static final iosSettings = OpenSettingsPlusIOS();
   BuildContext? context;
 
   // Set context for showing dialogs
   void setContext(BuildContext ctx) {
     context = ctx;
+  }
+
+  void _openAppSettings() {
+    if (Platform.isAndroid) {
+      androidSettings.appSettings();
+    } else if (Platform.isIOS) {
+      iosSettings.appSettings();
+    }
+  }
+
+  void _openLocationServices() {
+    if (Platform.isAndroid) {
+      androidSettings.locationSource();
+    } else if (Platform.isIOS) {
+      iosSettings.locationServices();
+    }
   }
 
   Future<bool> requestPermission() async {
@@ -49,7 +68,7 @@ class LocationService {
       // Show explanation before requesting "Always" permission
       final shouldRequest = await _showAlwaysPermissionExplanation();
       if (!shouldRequest) return false;
-      
+
       alwaysStatus = await Permission.locationAlways.request();
     }
 
@@ -68,34 +87,35 @@ class LocationService {
 
   Future<bool> _showAlwaysPermissionExplanation() async {
     if (context == null) return true;
-    
+
     return await showDialog<bool>(
-      context: context!,
-      builder: (context) => AlertDialog(
-        title: const Text("Background Location Access Needed"),
-        content: const Text(
-          "To track your location even when the app is closed or in the background, "
-          "we need 'Always' location permission. This allows us to accurately record "
-          "your work hours and locations.\n\n"
-          "You can change this later in your device settings.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("Not Now"),
+          context: context!,
+          builder: (context) => AlertDialog(
+            title: const Text("Background Location Access Needed"),
+            content: const Text(
+              "To track your location even when the app is closed or in the background, "
+              "we need 'Always' location permission. This allows us to accurately record "
+              "your work hours and locations.\n\n"
+              "You can change this later in your device settings.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text("Not Now"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text("Allow"),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Allow"),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
   }
 
   void _showLocationServicesDialog() {
     if (context == null) {
-      settings.locationServices();
+      _openLocationServices();
       return;
     }
 
@@ -116,7 +136,7 @@ class LocationService {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              settings.locationServices();
+              _openLocationServices();
             },
             child: const Text("Open Settings"),
           ),
@@ -127,7 +147,7 @@ class LocationService {
 
   void _showPermanentlyDeniedDialog(String permissionType) {
     if (context == null) {
-      settings.appSettings();
+      _openAppSettings();
       return;
     }
 
@@ -148,7 +168,7 @@ class LocationService {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              settings.appSettings();
+              _openAppSettings();
             },
             child: const Text("Open Settings"),
           ),
@@ -189,10 +209,7 @@ class LocationService {
       }
 
       // Start background service
-      await BackgroundLocation.startLocationService(
-        distanceFilter: 15,
-      );
-
+      await BackgroundLocation.startLocationService(distanceFilter: 15);
 
       BackgroundLocation.getLocationUpdates((location) {
         if (location.latitude != null && location.longitude != null) {
